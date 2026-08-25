@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1>Welcome to {{ brand_name }}</h1>
+  {% if message %}
+    <p class="muted">{{ message }}</p>
+  {% endif %}
+  <p class="muted" style="margin-bottom:20px;">
+    Sign in with your Acme Identity passkey to continue.
+  </p>
+  <a class="btn" href="/login">Sign in</a>
+{% endblock %}

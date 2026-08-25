@@ -1,0 +1,11 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+idp/data/
+sp/data/
+*.db
+*.db-wal
+*.db-shm
+*.enc

@@ -1,0 +1,45 @@
+name: security
+
+# A real gate, not a decorative one. Each step below is set up so a genuine
+# finding FAILS the job:
+#   - bandit at medium+ severity (-ll) -- proven to fail (it flagged a real
+#     B104 all-interfaces bind during development, which was then fixed in the
+#     code rather than by loosening the flag).
+#   - pip-audit -- fails on ANY known-vulnerable dependency.
+#   - pytest -- fails on ANY test failure, including the end-to-end flow that
+#     exercises rotation, revocation, and single logout across three services.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          # Pinned to 3.12: bandit's AST scanner did not support Python 3.14's
+          # removal of ast.Constant.s at the time of writing (bandit 1.9.4 on
+          # 3.14 raised "'Constant' object has no attribute 's'"). The app
+          # itself runs on 3.12-3.14; the security toolchain is pinned to a
+          # version all three tools agree on. See README AI-usage notes.
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Bandit (fail on medium+ severity)
+        run: bandit -r idp sp common -ll
+
+      - name: pip-audit (fail on any known vulnerability)
+        run: pip-audit -r requirements.txt
+
+      - name: Pytest (fail on any test failure)
+        run: pytest tests/ -q

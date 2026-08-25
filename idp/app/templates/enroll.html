@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Enroll a passkey — Acme Identity{% endblock %}
+{% block content %}
+  <h1>Register your passkey</h1>
+  <p style="font-size:13px;color:#64748B;margin:0 0 20px;">
+    Complete a one-time passkey registration for your account.
+  </p>
+  <button id="enroll">Register passkey</button>
+{% endblock %}
+{% block script %}
+<script>
+  const TOKEN = {{ token | tojson }};
+  const msg = document.getElementById("msg");
+  const btn = document.getElementById("enroll");
+
+  // WebAuthn Level 3 convenience methods, with isolated manual fallback.
+  function b64urlToBuf(s) {
+    s = s.replace(/-/g, "+").replace(/_/g, "/");
+    const pad = s.length % 4 ? "=".repeat(4 - (s.length % 4)) : "";
+    const bin = atob(s + pad);
+    const buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    return buf.buffer;
+  }
+  function bufToB64url(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = "";
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function parseCreationOptions(o) {
+    if (PublicKeyCredential.parseCreationOptionsFromJSON) {
+      return PublicKeyCredential.parseCreationOptionsFromJSON(o);
+    }
+    o = structuredClone(o);
+    o.challenge = b64urlToBuf(o.challenge);
+    o.user.id = b64urlToBuf(o.user.id);
+    (o.excludeCredentials || []).forEach((c) => (c.id = b64urlToBuf(c.id)));
+    return o;
+  }
+  function credentialToJSON(cred) {
+    if (cred.toJSON) return cred.toJSON();
+    const r = cred.response;
+    return {
+      id: cred.id,
+      rawId: bufToB64url(cred.rawId),
+      type: cred.type,
+      response: {
+        clientDataJSON: bufToB64url(r.clientDataJSON),
+        attestationObject: bufToB64url(r.attestationObject),
+        transports: r.getTransports ? r.getTransports() : [],
+      },
+      clientExtensionResults: cred.getClientExtensionResults(),
+    };
+  }
+
+  async function postJSON(url, body) {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!resp.ok) throw new Error("request failed");
+    return resp.json();
+  }
+
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    msg.textContent = "Follow your browser's prompt…";
+    try {
+      const start = await postJSON("/webauthn/register/start", { token: TOKEN });
+      const publicKey = parseCreationOptions(start.options);
+      const cred = await navigator.credentials.create({ publicKey });
+      await postJSON("/webauthn/register/finish", {
+        token: TOKEN,
+        challenge_id: start.challenge_id,
+        credential: credentialToJSON(cred),
+      });
+      msg.style.color = "#0F766E";
+      msg.textContent = "Passkey registered. You can now sign in.";
+    } catch (e) {
+      msg.textContent = "Registration failed. Please try again.";
+      btn.disabled = false;
+    }
+  });
+</script>
+{% endblock %}

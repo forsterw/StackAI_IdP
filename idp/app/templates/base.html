@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}Acme Identity{% endblock %}</title>
+  <style>
+    :root {
+      --accent: #4338CA;      /* Acme Identity indigo */
+      --bg: #F8FAFC;
+      --text: #1E293B;
+      --border: #E2E8F0;
+      --radius: 8px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      width: 360px;
+      max-width: 90vw;
+    }
+    .brand {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--accent);
+      margin: 0 0 4px;
+    }
+    h1 { font-size: 16px; font-weight: 500; margin: 0 0 20px; }
+    label { display: block; font-size: 13px; margin: 0 0 6px; }
+    input[type=text] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 14px;
+      margin-bottom: 16px;
+      font-family: inherit;
+    }
+    button {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    button:disabled { opacity: 0.6; cursor: default; }
+    .msg {
+      font-size: 13px;
+      margin-top: 16px;
+      min-height: 18px;
+      color: #64748B;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <p class="brand">Acme Identity</p>
+    {% block content %}{% endblock %}
+    <p class="msg" id="msg">{% block msg %}{% endblock %}</p>
+  </div>
+  {% block script %}{% endblock %}
+</body>
+</html>

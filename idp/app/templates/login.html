@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Sign in — Acme Identity{% endblock %}
+{% block content %}
+  <h1>Sign in with your passkey</h1>
+  <label for="username">Username</label>
+  <input type="text" id="username" autocomplete="username webauthn" autofocus />
+  <button id="signin">Sign in</button>
+{% endblock %}
+{% block script %}
+<script>
+  const REQUEST_ID = {{ request_id | tojson }};
+  const msg = document.getElementById("msg");
+  const btn = document.getElementById("signin");
+
+  // WebAuthn Level 3 convenience methods eliminate hand-rolled
+  // base64url<->ArrayBuffer conversion. Fall back to manual helpers only if
+  // the browser lacks them (kept isolated here, not duplicated per page).
+  function b64urlToBuf(s) {
+    s = s.replace(/-/g, "+").replace(/_/g, "/");
+    const pad = s.length % 4 ? "=".repeat(4 - (s.length % 4)) : "";
+    const bin = atob(s + pad);
+    const buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    return buf.buffer;
+  }
+  function bufToB64url(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = "";
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function parseRequestOptions(o) {
+    if (PublicKeyCredential.parseRequestOptionsFromJSON) {
+      return PublicKeyCredential.parseRequestOptionsFromJSON(o);
+    }
+    o = structuredClone(o);
+    o.challenge = b64urlToBuf(o.challenge);
+    (o.allowCredentials || []).forEach((c) => (c.id = b64urlToBuf(c.id)));
+    return o;
+  }
+  function credentialToJSON(cred) {
+    if (cred.toJSON) return cred.toJSON();
+    const r = cred.response;
+    return {
+      id: cred.id,
+      rawId: bufToB64url(cred.rawId),
+      type: cred.type,
+      response: {
+        clientDataJSON: bufToB64url(r.clientDataJSON),
+        authenticatorData: bufToB64url(r.authenticatorData),
+        signature: bufToB64url(r.signature),
+        userHandle: r.userHandle ? bufToB64url(r.userHandle) : null,
+      },
+      clientExtensionResults: cred.getClientExtensionResults(),
+    };
+  }
+
+  async function postJSON(url, body) {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!resp.ok) throw new Error("request failed");
+    return resp.json();
+  }
+
+  btn.addEventListener("click", async () => {
+    const username = document.getElementById("username").value.trim();
+    if (!username) { msg.textContent = "Enter your username."; return; }
+    btn.disabled = true;
+    msg.textContent = "Waiting for your passkey…";
+    try {
+      const start = await postJSON("/webauthn/login/start", {
+        username, request_id: REQUEST_ID,
+      });
+      const publicKey = parseRequestOptions(start.options);
+      const cred = await navigator.credentials.get({ publicKey });
+      const finish = await postJSON("/webauthn/login/finish", {
+        challenge_id: start.challenge_id,
+        request_id: REQUEST_ID,
+        credential: credentialToJSON(cred),
+      });
+      window.location = finish.redirect_to;
+    } catch (e) {
+      // Deliberately generic: never reveal why sign-in failed.
+      msg.textContent = "Sign in failed. Please try again.";
+      btn.disabled = false;
+    }
+  });
+</script>
+{% endblock %}

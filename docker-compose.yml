@@ -1,0 +1,80 @@
+# Three services from one shared build context: the IDP and two SPs.
+#
+# BEST-EFFORT / UNVERIFIED: this compose file was NOT run in the sandbox the
+# project was built in (no Docker there). Smoke-test locally before relying
+# on it. In particular, the browser-facing SSO flow needs the issuer/origin
+# to resolve identically from the *browser* and from *inside the containers*.
+# With the bridge network below, containers reach the IDP at http://idp:8000
+# but the browser reaches it at http://localhost:8000 -- those must match for
+# WebAuthn origin + ID-token `iss` validation. The simplest way to make them
+# match locally is to add `127.0.0.1 idp` to your /etc/hosts and set
+# IDP_ISSUER=http://idp:8000 (so both browser and containers use `idp:8000`),
+# or run with host networking. This is called out in the README too.
+#
+# Secrets come from a local .env file (never committed). Generate them with:
+#   python -m scripts.generate_kek            # one per service (3 total)
+#   python -c "import secrets;print(secrets.token_urlsafe(32))"   # admin token
+
+services:
+  idp:
+    build: .
+    command: uvicorn idp.app.main:app --host 0.0.0.0 --port 8000
+    environment:
+      IDP_HOST: "0.0.0.0"
+      IDP_ISSUER: "${IDP_ISSUER:-http://idp:8000}"
+      IDP_DB_PATH: "/data/idp.db"
+      IDP_KEY_ENCRYPTION_KEY: "${IDP_KEY_ENCRYPTION_KEY}"
+      IDP_ADMIN_BEARER_TOKEN: "${IDP_ADMIN_BEARER_TOKEN}"
+      IDP_WEBAUTHN_RP_ID: "${IDP_WEBAUTHN_RP_ID:-idp}"
+      IDP_WEBAUTHN_ORIGIN: "${IDP_ISSUER:-http://idp:8000}"
+    volumes:
+      - idp_data:/data
+    ports:
+      - "8000:8000"
+
+  sp-a:
+    build: .
+    command: uvicorn sp.app.main:app --host 0.0.0.0 --port 8100
+    environment:
+      SP_HOST: "0.0.0.0"
+      SP_PORT: "8100"
+      SP_APP_FLAVOR: "notes"
+      SP_CLIENT_NAME: "Acme Notes"
+      SP_CLIENT_ID: "${SP_A_CLIENT_ID}"
+      SP_IDP_ISSUER: "${IDP_ISSUER:-http://idp:8000}"
+      SP_REDIRECT_URI: "http://localhost:8100/callback"
+      SP_DB_PATH: "/data/sp_a.db"
+      SP_PRIVATE_JWK_ENCRYPTED_PATH: "/data/sp_a_private_jwk.enc"
+      SP_KEY_ENCRYPTION_KEY: "${SP_A_KEY_ENCRYPTION_KEY}"
+    volumes:
+      - sp_a_data:/data
+    ports:
+      - "8100:8100"
+    depends_on:
+      - idp
+
+  sp-b:
+    build: .
+    command: uvicorn sp.app.main:app --host 0.0.0.0 --port 8101
+    environment:
+      SP_HOST: "0.0.0.0"
+      SP_PORT: "8101"
+      SP_APP_FLAVOR: "metrics"
+      SP_CLIENT_NAME: "Acme Metrics"
+      SP_CLIENT_ID: "${SP_B_CLIENT_ID}"
+      SP_IDP_ISSUER: "${IDP_ISSUER:-http://idp:8000}"
+      SP_REDIRECT_URI: "http://localhost:8101/callback"
+      SP_DB_PATH: "/data/sp_b.db"
+      SP_PRIVATE_JWK_ENCRYPTED_PATH: "/data/sp_b_private_jwk.enc"
+      SP_KEY_ENCRYPTION_KEY: "${SP_B_KEY_ENCRYPTION_KEY}"
+    volumes:
+      - sp_b_data:/data
+    ports:
+      - "8101:8101"
+    depends_on:
+      - idp
+
+volumes:
+  idp_data:
+  sp_a_data:
+  sp_b_data:

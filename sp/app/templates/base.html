@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ brand_name }}</title>
+  <style>
+    :root {
+      --accent: {{ accent }};
+      --bg: #F8FAFC;
+      --text: #1E293B;
+      --border: #E2E8F0;
+      --radius: 8px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      width: 420px;
+      max-width: 92vw;
+    }
+    .brand { font-size: 20px; font-weight: 600; color: var(--accent); margin: 0 0 20px; }
+    h1 { font-size: 16px; font-weight: 500; margin: 0 0 16px; }
+    button, .btn {
+      display: inline-block;
+      padding: 10px 14px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      font-family: inherit;
+    }
+    .btn-secondary {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    input[type=text] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .muted { color: #64748B; font-size: 13px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    ul { padding-left: 18px; }
+    li { margin: 4px 0; font-size: 14px; }
+    .metric { font-size: 40px; font-weight: 600; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <p class="brand">{{ brand_name }}</p>
+    {% block content %}{% endblock %}
+  </div>
+</body>
+</html>
